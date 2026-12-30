@@ -59,7 +59,7 @@ def main():
         for i, name in enumerate(['field', 'rf', 'sky', 'motion', 'air', 'sound'], 2):
             press('down', 6); shot(f'{PREFIX}-{i}-{name}')
             if name in ('rf', 'field'): press('click', 2); shot(f'{PREFIX}-{i}-{name}-hold'); press('click', 1)
-        press('down', 4); shot(f'{PREFIX}-8-pool-setup'); press('click', 6); shot(f'{PREFIX}-8-pool'); press('double_click'); shot(f'{PREFIX}-9-exit')
+        press('double_click'); shot(f'{PREFIX}-9-exit')
         entries = json.loads(api('/api/console'))['entries']
         frames = [e['message'] for e in entries if e['message'].startswith('frame ')]
         errors = [e['message'] for e in entries if e.get('level') == 'error' or 'tile failed' in e['message']]

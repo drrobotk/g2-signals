@@ -1,4 +1,3 @@
-import { aim } from '../src/pool.ts'
 import assert from 'node:assert/strict'
 import { createApp, agoText, STALE_MS } from '../src/app.ts'
 import { demoSnap } from '../src/demo.ts'
@@ -9,7 +8,7 @@ const make = (demo = false) => { let now = 1e6, exits = 0; const app = createApp
 const snap = (over: Partial<Snap> = {}): Snap => ({ ...demoSnap(1), ...over }), live = (s: Snap | null, age = 100) => ({ seq: 1, age, rate: 4, trend: null, s })
 const lines = (t: string) => t.split('\n')
 test('every page: short lines, no micro sign, all bytes ASCII', () => { for (const demo of [true, false]) for (const mode of MODES) for (const hold of [false, true]) { const { app } = make(demo); app.receive(live(snap())); app.go(mode); if (hold) app.input('tap'); const v = app.view(); for (const l of [...lines(v.left), ...lines(v.right)]) assert.ok(l.length <= 12, `${mode}: ${l}`); assert.ok(lines(v.left).length <= 4 && lines(v.right).length <= 4); assert.match(v.header + v.left + v.right + v.footer + v.notice, /^[\x20-\x7e\n]*$/); assert.ok(v.header.length < 40 && v.footer.length < 44) } })
-test('swipes go round all pages and back', () => { const { app } = make(true), seen: Mode[] = []; for (let i = 0; i < MODES.length; i++) { seen.push(app.mode); app.input('down') } assert.deepEqual(seen, [...MODES]); assert.equal(app.mode, 'overview'); app.input('up'); assert.equal(app.mode, 'pool') })
+test('swipes go round all pages and back', () => { const { app } = make(true), seen: Mode[] = []; for (let i = 0; i < MODES.length; i++) { seen.push(app.mode); app.input('down') } assert.deepEqual(seen, [...MODES]); assert.equal(app.mode, 'overview'); app.input('up'); assert.equal(app.mode, 'sound') })
 test('demo is labelled on every page', () => { const { app } = make(true); for (const m of MODES) { app.go(m); assert.match(app.view().header, /DEMO/); app.input('tap'); assert.match(app.view().header, /DEMO/) } })
 test('double press exits from anywhere', () => { const x = make(true); x.app.input('double'); assert.equal(x.exits, 1) })
 test('tap holds the reading, tap again resumes', () => { const x = make(); x.app.receive(live(snap())); x.app.go('field'); x.app.input('tap'); x.app.receive(live(snap({ mag: { ut: 90, x: 1, y: 1, z: 1, acc: 3 } }))); assert.notEqual(x.app.view().s?.mag?.ut, 90); assert.match(x.app.view().header, /HOLD/); x.app.input('tap'); assert.equal(x.app.view().s?.mag?.ut, 90) })
@@ -23,5 +22,4 @@ test('empty snapshot does not throw', () => { const { app } = make(); const none
 test('menu fits the glasses', () => { const { app } = make(); const m = app.menu(); assert.ok(m.length <= 10); for (const [t] of m) assert.ok(Buffer.byteLength(t) <= 16, t) })
 test('spectrum finds a 1 kHz tone', () => { const a = analyser(), pcm = new Int16Array(1600).map((_, i) => Math.sin((2 * Math.PI * 1000 * i) / 16000) * 16384); a.feed(new Uint8Array(pcm.buffer)); const r = a.read()!; assert.ok(Math.abs(r.peakHz - 1000) < 32); assert.ok(Math.abs(r.db + 9) < 0.5, String(r.db)); a.clear(); assert.equal(a.read(), null) })
 test('ages', () => { assert.equal(agoText(200), '<1 s'); assert.equal(agoText(61_000), '61 s'); assert.equal(agoText(7.2e6), '2 h') })
-test('pool: cut angle, side and thickness', () => { assert.equal(aim(10, 10).name, 'full ball'); const r = aim(40, 10); assert.equal(r.side, 'RIGHT'); assert.equal(r.name, 'half ball'); assert.ok(Math.abs(r.overlap - 0.5) < 1e-9); assert.equal(aim(350, 20).side, 'LEFT'); assert.equal(Math.round(aim(5, 355).cut), 10); assert.equal(aim(100, 0).possible, false) })
 console.log(bad ? `FAIL core ${n - bad}/${n}` : `PASS core ${n}/${n}`); process.exit(bad ? 1 : 0)

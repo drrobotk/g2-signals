@@ -1,12 +1,11 @@
 // State and wording. No drawing and no SDK here, so all of it runs under plain Node tests.
 import { demoSnap, demoSound } from './demo.ts'
-import { aim } from './pool.ts'
 import { MODES, NAMES, type Link, type Live, type Mode, type Snap, type Sound } from './types.ts'
 export const REF = 49, STALE_MS = 6000, MIC_MS = 120_000
 export type Hist = { ut: number | null; rf: number | null; hpa: number | null; lux: number | null; g: number | null; db: number | null }
 export type View = {
   mode: Mode; header: string; left: string; right: string; footer: string
-  s: Snap | null; sound: Sound | null; zeroYaw: number | null; notice: string; dim: boolean; base: number; sweep: number; hist: Hist[]; boot: number; menu: string[]; micOff: boolean
+  s: Snap | null; sound: Sound | null; notice: string; dim: boolean; base: number; sweep: number; hist: Hist[]; boot: number; menu: string[]; micOff: boolean
 }
 export type Gesture = 'up' | 'down' | 'tap' | 'double' | 'long'
 const f = (v: number | null | undefined, dp = 0, unit = '') => (v == null ? '--' : `${v.toFixed(dp)}${unit}`)
@@ -20,7 +19,6 @@ export const agoText = (ms: number) => (ms < 1000 ? '<1 s' : ms < 90_000 ? `${Ma
 
 export function createApp(deps: { now: () => number; exit: () => void; saveDemo: (on: boolean) => void }, demo = false) {
   let mode: Mode = 'overview', link: Link = 'start', live: Live | null = null, gotAt = 0, held: { s: Snap | null; sound: Sound | null; at: number } | null = null
-  let zeroYaw: number | null = null
   let base: number | null = null, hist: Hist[] = [], histAt = 0, sweep = 0, sound: Sound | null = null, micSince = 0, bootAt = 0, demoStart = deps.now(), said = '', saidUntil = 0
   const say = (t: string, ms = 2500) => { said = t; saidUntil = deps.now() + ms }
   const demoT = () => (deps.now() - demoStart) / 1000
@@ -49,7 +47,6 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
     if (mode === 'field' && s?.mag?.ut == null) return bad(st?.mag, 'MAGNETIC', '') || 'WAITING FOR FIELD'
     if (mode === 'rf' && !s?.ble && !s?.cell && !s?.wifi) return bad(st?.ble, 'BLUETOOTH', 'BLUETOOTH IS OFF|turn it on') || 'SCANNING'
     if (mode === 'sky' && !s?.gnss?.sats.length) return bad(st?.gnss, 'LOCATION', 'LOCATION IS OFF|turn it on') || 'SEARCHING SKY|needs open sky'
-    if (mode === 'pool' && s?.att?.yaw == null) return 'WAITING FOR MOTION'
     if (mode === 'motion' && s?.att?.pitch == null) return 'WAITING FOR MOTION'
     if (mode === 'air' && s?.press?.hpa == null && s?.lux == null) return bad(st?.press, 'PRESSURE', '') || 'WAITING FOR AIR'
     return ''
@@ -67,27 +64,20 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
       case 'motion': return [['PITCH', f(s?.att?.pitch, 0), 'ROLL', f(s?.att?.roll, 0)], d ? ['PEAK', f(s?.lin?.peak, 2, ' g'), 'STEPS', f(s?.steps)] : [(s?.move ?? '--').toUpperCase(), f(s?.lin?.g, 2, ' g'), 'CADENCE', f(s?.cadence, 0, '/min')]]
       case 'air': { const t = demo ? 0.8 : live?.trend ?? null
         return [['PRESSURE', f(s?.press?.hpa, 1), t == null ? 'learning' : `${signed(t)}/3h`, `${signed(s?.press?.rel ?? null)} m`], [s?.near ? 'COVERED' : 'LIGHT', f(s?.lux, 0, ' lux'), 'PHONE', d ? f(s?.dev?.temp, 0, ' C') : f(s?.dev?.batt, 0, '%')]] }
-      case 'pool': { const yaw = s?.att?.yaw
-        if (zeroYaw == null || yaw == null) return [['STEP 1', 'phone along', 'ball-pocket,', 'then tap'], ['STEP 2', 'turn phone', 'to cue ball', 'path']]
-        const p = aim(yaw, zeroYaw)
-        return [['CUT', `${Math.abs(p.cut).toFixed(1)} deg`, 'OVERLAP', p.possible ? `${Math.round(p.overlap * 100)}%` : '--'], ['HIT', p.side === 'CENTRE' ? 'CENTRE' : `${p.side} side`, 'THICKNESS', p.name]] }
       case 'sound': return [['LEVEL', f(snd?.db, 0, ' dBFS'), 'not SPL', ''], ['PEAK', snd ? `${snd.peakHz.toFixed(0)} Hz` : '--', 'audio not', 'kept']]
     }
   }
   function input(g: Gesture) {
     if (g === 'double') return deps.exit()
     if (g === 'up' || g === 'down') go(MODES[(MODES.indexOf(mode) + (g === 'down' ? 1 : MODES.length - 1)) % MODES.length])
-    else if (g === 'tap' && mode === 'pool' && zeroYaw == null) setLine()
-    else if (g === 'long' && mode === 'pool') { zeroYaw = null; held = null; say('set the pocket line again') }
     else if (g === 'tap') { if (mode === 'sound' && !demo && !micOn() && !held) { micSince = deps.now(); sound = null } else if (held) { held = null; if (mode === 'sound') micSince = deps.now() } else held = { s: snap(), sound: heardSound(), at: deps.now() } }
     else if (g === 'long' && mode === 'field') zero()
   }
   function zero() { const ut = snap()?.mag?.ut; if (ut == null || stale()) return say('no field reading'); base = base == null ? ut : null; say(base == null ? `ref back to ${REF} uT` : `zeroed at ${ut.toFixed(1)} uT`) }
-  function setLine() { const y = snap()?.att?.yaw; if (y == null || stale()) return say('no motion reading'); zeroYaw = y; held = null; say('line set: turn to the cue path') }
-  function setDemo(on: boolean) { if (on === demo) return; demo = on; demoStart = deps.now(); hist = []; held = null; base = null; zeroYaw = null; deps.saveDemo(on) }
+  function setDemo(on: boolean) { if (on === demo) return; demo = on; demoStart = deps.now(); hist = []; held = null; base = null; deps.saveDemo(on) }
   function menu(): [string, () => void][] {
     const j = (m: Mode, t: string): [string, () => void] => [t, () => go(m)]
-    return [j('field', 'Field'), j('rf', 'RF radar'), j('sky', 'Sky'), j('sound', 'Sound'), j('pool', 'Pool aimer'), [base == null ? 'Zero the field' : 'Clear field zero', zero], [demo ? 'Demo: turn off' : 'Demo feed', () => setDemo(!demo)]]
+    return [j('field', 'Field'), j('rf', 'RF radar'), j('sky', 'Sky'), j('sound', 'Sound'), [base == null ? 'Zero the field' : 'Clear field zero', zero], [demo ? 'Demo: turn off' : 'Demo feed', () => setDemo(!demo)]]
   }
   function view(): View {
     record()
@@ -98,8 +88,8 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
     const where = demo ? 'synthetic feed' : mode === 'sound' ? 'glasses mic' : live?.age == null ? '' : `${live.rate.toFixed(0)}/s   age ${agoText(age())}`
     return {
       mode, header: `${NAMES[mode]}   ${MODES.indexOf(mode) + 1}/${MODES.length}   ${status}`, left: l.join('\n').trimEnd(), right: r.join('\n').trimEnd(),
-      footer: deps.now() < saidUntil ? said : held ? `held ${agoText(deps.now() - held.at)}   tap: resume` : mode === 'pool' ? (zeroYaw == null ? 'tap: set pocket line' : 'tap: freeze   long press: new line') : `${where}   tap: hold`.trim(),
-      s, sound: snd, zeroYaw, notice: n, dim, base: base ?? REF, sweep, hist, boot: bootAt ? Math.min(3, Math.floor((deps.now() - bootAt) / 500)) : 3, menu: menu().map(([t]) => t), micOff: mode === 'sound' && !micOn(),
+      footer: deps.now() < saidUntil ? said : held ? `held ${agoText(deps.now() - held.at)}   tap: resume` : `${where}   tap: hold`.trim(),
+      s, sound: snd, notice: n, dim, base: base ?? REF, sweep, hist, boot: bootAt ? Math.min(3, Math.floor((deps.now() - bootAt) / 500)) : 3, menu: menu().map(([t]) => t), micOff: mode === 'sound' && !micOn(),
     }
   }
   return {

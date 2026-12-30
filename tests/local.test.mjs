@@ -20,8 +20,8 @@ try {
   assert.equal((await post('/v1/pair', { code: '00000000' })).status, 401)
   const { key } = await (await post('/v1/pair', { code })).json(); assert.equal(key.length, 48)
   assert.equal((await post('/v1/pair', { code })).status, 401, 'a code works once')
-  const first = await (await post('/v1/live', { since: 0, mode: 'pool' }, key)).json(); assert.equal(first.s, null)
-  const held = post('/v1/live', { since: first.seq, mode: 'pool' }, key); setTimeout(() => p.stdin.write('x'), 200)
+  const first = await (await post('/v1/live', { since: 0, mode: 'motion' }, key)).json(); assert.equal(first.s, null)
+  const held = post('/v1/live', { since: first.seq, mode: 'motion' }, key); setTimeout(() => p.stdin.write('x'), 200)
   const next = await (await held).json(); assert.equal(next.s.steps, 7); assert.equal(next.seq, first.seq + 1)
   console.log('PASS local server')
 } finally { p.kill() }

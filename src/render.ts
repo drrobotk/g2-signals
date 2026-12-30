@@ -2,7 +2,6 @@
 // Brightness has a job: 15 live reading, 9 structure, 5 ticks, 3 trails.
 import type { Hist, View } from './app.ts'
 import type { Snap } from './types.ts'
-import { aim } from './pool.ts'
 export const W = 256, H = 144, SW = 256, SH = 40
 const HI = '#fff', MID = '#999', LOW = '#555', DIM = '#333', TAU = Math.PI * 2, CX = W / 2, CY = H / 2
 type C = CanvasRenderingContext2D
@@ -81,17 +80,6 @@ function overview(c: C, v: View, s: Snap) {
   const u = s.gnss?.used; if (u != null) { text(c, String(u), 224, 22, 15); text(c, 'sats', 224, 37, 11, MID) } if (s.ble?.n != null) { text(c, String(s.ble.n), 32, 22, 15); text(c, 'BLE', 32, 37, 11, MID) }
 }
 /** Left: the table seen from above, pocket straight up. Right: what you see looking down the shot. */
-function pool(c: C, v: View, s: Snap) {
-  const yaw = s.att?.yaw
-  if (v.zeroYaw == null || yaw == null) { line(c, CX, 100, CX, 34, HI, 3); line(c, CX, 30, CX - 8, 44, HI, 3); line(c, CX, 30, CX + 8, 44, HI, 3); return text(c, 'AIM AT POCKET, TAP', CX, 122, 15) }
-  const p = aim(yaw, v.zeroYaw), t = (p.cut * Math.PI) / 180, R = 13, x = 66, y = 58
-  line(c, x, 6, x, y - R, MID, 2); dot(c, x, y, R, HI); dot(c, x, y + 2 * R, R, MID, true)
-  line(c, x - Math.sin(t) * 48, y + 2 * R + Math.cos(t) * 48, x, y + 2 * R, HI, 2)
-  if (!p.possible) return text(c, 'TOO WIDE', 188, CY, 18)
-  const ox = 188, br = 24
-  dot(c, ox, 70, br, LOW); arc(c, br, 0, TAU, HI, 2, ox, 70); arc(c, br, 0, TAU, HI, 2, ox + Math.sin(t) * 2 * br, 70)
-  dot(c, ox + Math.sin(t) * 2 * br, 70, 3, HI); text(c, `${Math.abs(p.cut).toFixed(0)} deg`, ox, 122, 20)
-}
 export function render(c: C, v: View) {
   c.fillStyle = '#000'; c.fillRect(0, 0, W, H); brackets(c)
   if (v.notice) { const [a, b] = v.notice.split('|'); text(c, a, CX, b ? CY - 12 : CY, 20); if (b) text(c, b, CX, CY + 14, 16, MID); return }
@@ -99,15 +87,12 @@ export function render(c: C, v: View) {
   if (v.boot < 3) { arc(c, 20 + v.boot * 20, 0, TAU, MID); text(c, 'SIGNALS', CX, CY, 18 + v.boot); return }
   if (v.mode === 'sound') return v.sound ? sound(c, v) : undefined
   if (!s) return
-  ;({ overview: () => overview(c, v, s), field: () => field(c, v, s), rf: () => rf(c, v, s), sky: () => sky(c, s), motion: () => motion(c, s), air: () => air(c, s), pool: () => pool(c, v, s) })[v.mode]()
+  ;({ overview: () => overview(c, v, s), field: () => field(c, v, s), rf: () => rf(c, v, s), sky: () => sky(c, s), motion: () => motion(c, s), air: () => air(c, s) })[v.mode]()
 }
 const METRIC: Record<string, [keyof Hist, string, number]> = { overview: ['ut', 'uT', 4], field: ['ut', 'uT', 4], rf: ['rf', 'dBm', 10], motion: ['g', 'g', 0.3], air: ['hpa', 'hPa', 0.5], sound: ['db', 'dB', 12] }
 /** Last 96 seconds of the page's main reading, or signal per satellite on the sky page. */
 export function strip(c: C, v: View) {
   c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH); line(c, 0, SH - 1, 196, SH - 1, LOW)
-  if (v.mode === 'pool') { const yaw = v.s?.att?.yaw; if (v.zeroYaw == null || yaw == null) return
-    const p = aim(yaw, v.zeroYaw); [['thin', 0], ['1/4', 0.25], ['half', 0.5], ['3/4', 0.75], ['full', 1]].forEach(([n, o]) => { const x = 16 + (o as number) * 200; line(c, x, 2, x, 14, MID, 2); text(c, n as string, x, 28, 12, MID) })
-    line(c, 16, 14, 216, 14, LOW); if (p.possible) dot(c, 16 + p.overlap * 200, 8, 6, HI); return }
   if (v.mode === 'sky') { const sats = [...(v.s?.gnss?.sats ?? [])].sort((a, b) => b[3] - a[3]).slice(0, 32); sats.forEach((x, i) => line(c, i * 6 + 2, SH - 2, i * 6 + 2, SH - 2 - Math.max(1, (x[3] / 50) * 34), x[4] ? HI : LOW, 2)); return text(c, 'C/N0', SW, 20, 12, MID, 'right') }
   const [key, unit, min] = METRIC[v.mode], pts = v.hist.map((h) => h[key]), ok = pts.filter((x): x is number => x != null)
   if (ok.length < 3) return text(c, 'history starts now', 98, 20, 12, LOW)
