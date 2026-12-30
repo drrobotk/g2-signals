@@ -5,6 +5,10 @@
   <h1>Signals HUD</h1><p id="status" role="status">Starting</p>
   <section class="lens"><div id="head"></div><canvas id="preview" width="256" height="144" aria-label="Glasses preview"></canvas><div id="foot"></div></section>
   <p class="row"><button data-g="up">Previous</button><button data-g="tap">Hold</button><button data-g="down">Next</button><button data-g="long">Reset</button></p>
+  <section><h2>Companion app (Android)</h2>
+    <p>Signals needs this free app on the same phone. Copy the link, open it in your browser, install the APK, then press Start in it.</p>
+    <button id="copy">Copy download link</button>
+    <p id="link" style="user-select:all;-webkit-user-select:all;word-break:break-all">https://github.com/drrobotk/g2-signals/releases/latest/download/signals-companion.apk</p></section>
   <section><h2>Pair with Signals Companion</h2>
     <p>Needs the free Signals Companion app on this Android phone. Press Start there and type its 8-digit code.</p>
     <p class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" aria-label="Pairing code" placeholder="0000 0000"><button id="pair">Pair</button></p>

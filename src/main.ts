@@ -74,6 +74,12 @@ async function main() {
     } catch (e) { problem = (e as Error).message }
     b.disabled = false; changed()
   }
+  $('copy').onclick = async () => {
+    const t = $('link').textContent!.trim(), range = document.createRange(); range.selectNodeContents($('link'))
+    const sel = window.getSelection()!; sel.removeAllRanges(); sel.addRange(range)
+    let ok = false; try { await navigator.clipboard.writeText(t); ok = true } catch { ok = document.execCommand('copy') }
+    $('copy').textContent = ok ? 'Link copied' : 'Press and hold the link to copy'
+  }
   $('unpair').onclick = async () => { key = ''; await store.write(K.key, ''); app!.setLink('nokey'); app!.setDemo(true); changed() }
   document.querySelectorAll<HTMLButtonElement>('[data-g]').forEach((b) => { b.onclick = () => gesture(b.dataset.g as Gesture) })
 
