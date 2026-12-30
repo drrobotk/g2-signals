@@ -1,0 +1,7 @@
+node_modules/
+dist/
+shots/
+companion/build/
+*.apk
+*.apk.idsig
+*.ehpk

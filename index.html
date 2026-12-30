@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signals HUD</title></head>
+<body><main>
+  <h1>Signals HUD</h1><p id="status" role="status">Starting</p>
+  <section class="lens"><div id="head"></div><canvas id="preview" width="256" height="144" aria-label="Glasses preview"></canvas><div id="foot"></div></section>
+  <p class="row"><button data-g="up">Previous</button><button data-g="tap">Hold</button><button data-g="down">Next</button><button data-g="long">Reset</button></p>
+  <section><h2>Pair with Signals Companion</h2>
+    <p>Needs the free Signals Companion app on this Android phone. Press Start there and type its 8-digit code.</p>
+    <p class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" aria-label="Pairing code" placeholder="0000 0000"><button id="pair">Pair</button></p>
+    <p id="paired" hidden>Paired. <button id="unpair" class="plain">Remove pairing</button></p>
+    <label><input type="checkbox" id="demo"> Use the demo feed (made-up readings)</label></section>
+  <section><h2>On the glasses</h2><p>Swipe to change page. Press to hold a reading and see more. Hold on the Field page to zero it. Pool aimer: lay the phone along the ball-to-pocket line, press, then turn it along the cue ball path. Press twice to leave.</p>
+    <p>On RF radar the ring shows signal strength. The angle means nothing: a phone cannot tell which way a signal comes from.</p></section>
+  <section><h2>Privacy</h2><p>Readings stay on your phone: the companion serves them to this app on 127.0.0.1. No device or network names, coordinates or audio are stored or sent. The microphone opens on the Sound page only.</p></section>
+</main><script type="module" src="/src/main.ts"></script></body></html>
