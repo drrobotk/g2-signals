@@ -2,7 +2,15 @@
 
 See what your Android phone senses, on your glasses.
 
-![Overview](docs/screenshots/1-overview.png)
+![Finder](docs/screenshots/finder-track.png)
+
+| | |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Vibration](docs/screenshots/vib.png) |
+| ![Climb](docs/screenshots/climb-later.png) | ![Signal walk](docs/screenshots/walk-done.png) |
+| ![RF radar](docs/screenshots/rf.png) | ![Sky](docs/screenshots/sky.png) |
+
+Screenshots are from the emulator with the labelled demo feed.
 
 No server, no account, no internet. A small companion app reads the phone's sensors and serves them to the Even app on the same phone (`127.0.0.1`).
 
