@@ -58,7 +58,8 @@ final class Sense implements SensorEventListener, LocationListener {
     private double linSq, linPeak, linG; private int linN; private boolean hasLin;
     private double hpa = -1, hpa0 = -1, lux = -1; private Boolean near;
     private int steps; private final ArrayList<Long> stepAt = new ArrayList<>();
-    private static final class Blip { double rssi; long at; }
+    private static final class Blip { double rssi; long at; String name = ""; }
+    private final Vibe vibe = new Vibe(); private boolean vibOn, bleFast; private long bleStart;
     private final Map<Integer, Blip> ble = new HashMap<>(); private BluetoothLeScanner scanner; private boolean bleFailed;
     private long wifiAsked, cellAsked; private List<CellInfo> cells = new ArrayList<>();
     private GnssStatus sats; private long satsAt; private float acc = -1, speed = -1, brg = -1; private long fixAt;
@@ -86,13 +87,19 @@ final class Sense implements SensorEventListener, LocationListener {
     }
     void stop() {
         if (!on) return; on = false;
-        sm.unregisterListener(this); stopBle(); stopGnss();
+        sm.unregisterListener(this); vibOn = false; vibe.clear(); stopBle(); stopGnss();
     }
     boolean running() { return on; }
     private void reg(int type, int us) { Sensor s = sm.getDefaultSensor(type); if (s != null) sm.registerListener(this, s, us, h); }
 
     /** Satellites cost the most power, so they run for the pages that show them and a minute after, so a fix survives a swipe. */
-    void setMode(String m) { mode = m; long now = SystemClock.elapsedRealtime(); if ("sky".equals(m) || "overview".equals(m)) skyAt = now; if (on && skyAt > 0 && now - skyAt < SKY_KEEP) startGnss(); else stopGnss(); }
+    void setMode(String m) { mode = m; vibration("vib".equals(m)); long now = SystemClock.elapsedRealtime(); if ("sky".equals(m) || "overview".equals(m)) skyAt = now; if (on && skyAt > 0 && now - skyAt < SKY_KEEP) startGnss(); else stopGnss(); }
+
+    /** The fast accelerometer runs on the Vibration page only. */
+    private void vibration(boolean want) {
+        if (!on || want == vibOn) return; Sensor s = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); if (s == null) return; vibOn = want; vibe.clear();
+        if (want) sm.registerListener(this, s, 2500, h); else sm.unregisterListener(this, s);
+    }
 
     private final ScanCallback bleCb = new ScanCallback() {
         @Override public void onScanResult(int t, android.bluetooth.le.ScanResult r) { blip(r); }
@@ -100,8 +107,14 @@ final class Sense implements SensorEventListener, LocationListener {
         @Override public void onScanFailed(int code) { bleFailed = true; }
     };
     private void blip(final android.bluetooth.le.ScanResult r) {
-        final int id = tag(r.getDevice().getAddress()), v = r.getRssi(); if (v >= 0) return; // 127 means unknown
-        h.post(() -> { Blip b = ble.get(id); if (b == null) { if (ble.size() > 400) return; b = new Blip(); b.rssi = v; ble.put(id, b); } b.rssi += (v - b.rssi) * 0.4; b.at = SystemClock.elapsedRealtime(); });
+        final int id = tag(r.getDevice().getAddress()), v = r.getRssi(); if (v >= 0) return; final String name = label(r); // 127 means unknown
+        h.post(() -> { Blip b = ble.get(id); if (b == null) { if (ble.size() > 400) return; b = new Blip(); b.rssi = v; ble.put(id, b); } b.rssi += (v - b.rssi) * 0.4; b.at = SystemClock.elapsedRealtime(); if (!name.isEmpty()) b.name = name; });
+    }
+    private static String label(android.bluetooth.le.ScanResult r) {
+        android.bluetooth.le.ScanRecord x = r.getScanRecord(); if (x == null) return ""; int maker = -1, first = -1, service = 0;
+        android.util.SparseArray<byte[]> m = x.getManufacturerSpecificData(); if (m != null && m.size() > 0) { maker = m.keyAt(0); byte[] d = m.valueAt(0); if (d != null && d.length > 0) first = d[0] & 255; }
+        if (x.getServiceData() != null) for (android.os.ParcelUuid u : x.getServiceData().keySet()) service = (int) (u.getUuid().getMostSignificantBits() >>> 32) & 0xFFFF;
+        return Maker.label(x.getDeviceName(), maker, first, service);
     }
     private boolean screenOn() { PowerManager p = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE); return p.isInteractive(); }
     private void startBle() {
@@ -109,9 +122,9 @@ final class Sense implements SensorEventListener, LocationListener {
         if (a == null || !a.isEnabled() || !canBle()) return;
         scanner = a.getBluetoothLeScanner(); if (scanner == null) return;
         // Android pauses open scans with the screen off. Filtered ones go on, so look for the most common makers then.
-        List<ScanFilter> f = new ArrayList<>(); bleFiltered = !screenOn();
+        List<ScanFilter> f = new ArrayList<>(); bleFiltered = !screenOn(); bleFast = "finder".equals(mode); bleStart = SystemClock.elapsedRealtime();
         if (bleFiltered) for (int maker : new int[] {76, 6, 117, 224}) f.add(new ScanFilter.Builder().setManufacturerData(maker, new byte[0]).build());
-        try { bleFailed = false; scanner.startScan(f, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), bleCb); } catch (RuntimeException e) { scanner = null; bleFailed = true; }
+        try { bleFailed = false; scanner.startScan(f, new ScanSettings.Builder().setScanMode(bleFast ? ScanSettings.SCAN_MODE_LOW_LATENCY : ScanSettings.SCAN_MODE_BALANCED).build(), bleCb); } catch (RuntimeException e) { scanner = null; bleFailed = true; }
     }
     private void stopBle() { if (scanner != null) try { scanner.stopScan(bleCb); } catch (RuntimeException ignored) { } scanner = null; }
 
@@ -134,10 +147,11 @@ final class Sense implements SensorEventListener, LocationListener {
     /** Slow jobs, called about once a second. */
     void tick() {
         if (!on) return; long now = SystemClock.elapsedRealtime();
-        if (scanner != null && bleFiltered == screenOn()) { stopBle(); startBle(); } else if (scanner == null) startBle();
+        // Android refuses more than five scan starts in 30 seconds, so a change of speed waits its turn.
+        if (scanner != null && (bleFiltered == screenOn() || bleFast != "finder".equals(mode)) && now - bleStart > 7000) { stopBle(); startBle(); } else if (scanner == null) startBle();
         setMode(mode);
         if (fine() && now - wifiAsked > 35_000) { wifiAsked = now; WifiManager w = wifi(); if (w != null && w.isWifiEnabled()) try { w.startScan(); } catch (RuntimeException ignored) { } } // Android allows four per two minutes
-        if (fine() && now - cellAsked > 4000) {
+        if (fine() && now - cellAsked > ("walk".equals(mode) ? 2000 : 4000)) {
             cellAsked = now; TelephonyManager t = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
             if (t != null) try {
                 if (Build.VERSION.SDK_INT >= 29) t.requestCellInfoUpdate(ctx.getMainExecutor(), new TelephonyManager.CellInfoCallback() { @Override public void onCellInfo(final List<CellInfo> l) { h.post(() -> cells = l); } });
@@ -155,6 +169,7 @@ final class Sense implements SensorEventListener, LocationListener {
             case Sensor.TYPE_GAME_ROTATION_VECTOR: { float[] r = new float[9], o = new float[3]; SensorManager.getRotationMatrixFromVector(r, v); SensorManager.getOrientation(r, o); yaw = (Math.toDegrees(o[0]) + 360) % 360; hasYaw = true; break; }
             case Sensor.TYPE_ROTATION_VECTOR: { float[] r = new float[9], o = new float[3]; SensorManager.getRotationMatrixFromVector(r, v); SensorManager.getOrientation(r, o); az = (Math.toDegrees(o[0]) + 360) % 360; pitch = -Math.toDegrees(o[1]); roll = Math.toDegrees(o[2]); hasAtt = true; break; }
             case Sensor.TYPE_LINEAR_ACCELERATION: { double q = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; linSq += q; linN++; linPeak = Math.max(linPeak * 0.998, Math.sqrt(q) / G); hasLin = true; break; }
+            case Sensor.TYPE_ACCELEROMETER: vibe.add(v[0], v[1], v[2], e.timestamp); break;
             case Sensor.TYPE_PRESSURE: hpa = hpa < 0 ? v[0] : hpa + (v[0] - hpa) * 0.3; if (hpa0 < 0) hpa0 = hpa; break;
             case Sensor.TYPE_LIGHT: lux = v[0]; break;
             case Sensor.TYPE_PROXIMITY: near = v[0] < Math.min(5, e.sensor.getMaximumRange()); break;
@@ -168,7 +183,8 @@ final class Sense implements SensorEventListener, LocationListener {
 
     /** One reading. Everything that leaves the phone is written here. */
     JSONObject summary() throws JSONException {
-        long now = SystemClock.elapsedRealtime(); JSONObject o = new JSONObject(), st = new JSONObject();
+        long now = SystemClock.elapsedRealtime(); JSONObject o = new JSONObject(), st = new JSONObject(); o.put("v", 11);
+        if (vibOn) o.put("vib", new JSONObject(vibe.json()));
         if (magN > 0) { mx = mag[0] / magN; my = mag[1] / magN; mz = mag[2] / magN; ut = Math.sqrt(mx * mx + my * my + mz * mz); mag[0] = mag[1] = mag[2] = 0; magN = 0; }
         if (ut >= 0) o.put("mag", new JSONObject().put("ut", n(ut, true, 1)).put("x", n(mx, true, 1)).put("y", n(my, true, 1)).put("z", n(mz, true, 1)).put("acc", magAcc));
         if (hasAtt) o.put("att", new JSONObject().put("pitch", n(pitch, true, 1)).put("roll", n(roll, true, 1)).put("az", n(az, true, 0)).put("yaw", n(yaw, hasYaw, 1)));
@@ -189,9 +205,12 @@ final class Sense implements SensorEventListener, LocationListener {
             List<Map.Entry<Integer, Blip>> l = new ArrayList<>(ble.entrySet()); Collections.sort(l, (a, b) -> Double.compare(b.getValue().rssi, a.getValue().rssi)); JSONArray a = new JSONArray();
             for (int i = 0; i < Math.min(24, l.size()); i++) { Blip b = l.get(i).getValue(); a.put(new JSONArray().put((int) l.get(i).getKey()).put(Math.round(b.rssi)).put((now - b.at) / 1000)); }
             o.put("ble", new JSONObject().put("n", ble.size()).put("blips", a));
+            // Names are read out on the Finder page only.
+            if ("finder".equals(mode)) { JSONArray f = new JSONArray(); for (int i = 0; i < Math.min(24, l.size()); i++) { Blip b = l.get(i).getValue(); f.put(new JSONArray().put((int) l.get(i).getKey()).put(Math.round(b.rssi)).put((now - b.at) / 1000).put(b.name)); } o.put("find", f); }
         }
         WifiManager w = wifi(); String loc = !fine() ? "denied" : !locOn() ? "off" : "on";
         String ws = w == null || !feature(PackageManager.FEATURE_WIFI) ? "missing" : !"on".equals(loc) ? loc : !w.isWifiEnabled() ? "off" : "on"; st.put("wifi", ws);
+        if (w != null && w.isWifiEnabled()) try { android.net.wifi.WifiInfo wi = w.getConnectionInfo(); int q = wi == null ? -127 : wi.getRssi(); if (q > -127 && q < 0) o.put("link", q); } catch (RuntimeException ignored) { }
         if ("on".equals(ws)) try {
             List<ScanResult> l = new ArrayList<>(w.getScanResults()); Collections.sort(l, (a, b) -> b.level - a.level); long newest = 0; for (ScanResult r : l) newest = Math.max(newest, r.timestamp / 1000);
             JSONArray a = new JSONArray(); for (int i = 0; i < Math.min(16, l.size()); i++) { ScanResult r = l.get(i); a.put(new JSONArray().put(tag(r.BSSID)).put(r.level).put(r.frequency < 3000 ? 2 : r.frequency < 5925 ? 5 : 6)); }

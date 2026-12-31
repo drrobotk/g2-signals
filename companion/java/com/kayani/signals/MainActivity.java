@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
         text("1. Allow", 18, true); perms = text("", 15, false); allow = button("Allow what is missing", v -> ask());
         text("2. Press Start, then type this code in Signals HUD in the Even app", 18, true); code = text("", 30, true);
         text("Sensors run only while the glasses app is open. Sharing stops by itself after 10 minutes without it.", 15, false);
-        text("Privacy", 18, true); text("Nothing leaves this phone. Readings are served to the Even app on this phone only (127.0.0.1). Device and network names and addresses become random tags. Coordinates are never read. There is no microphone access.", 15, false);
+        text("Privacy", 18, true); text("Nothing leaves this phone. Readings are served to the Even app on this phone only (127.0.0.1). Addresses become random tags. Bluetooth names are shown on the Finder page only and are not kept. Coordinates are never read. There is no microphone access.", 15, false);
     }
     @Override protected void onResume() { super.onResume(); ui.post(draw); }
     @Override protected void onPause() { ui.removeCallbacks(draw); super.onPause(); }

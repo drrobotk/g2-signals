@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node tests/core.test.ts && node tests/local.test.mjs",
+    "test": "node tests/core.test.ts && node tests/local.test.mjs && node tests/vibe.test.mjs",
     "build": "vite build",
     "pack": "tsc --noEmit && vite build && evenhub pack app.json dist -o signals.ehpk"
   },

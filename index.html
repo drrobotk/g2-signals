@@ -4,7 +4,7 @@
 <body><main>
   <h1>Signals HUD</h1><p id="status" role="status">Starting</p>
   <section class="lens"><div id="head"></div><canvas id="preview" width="256" height="144" aria-label="Glasses preview"></canvas><div id="foot"></div></section>
-  <p class="row"><button data-g="up">Previous</button><button data-g="tap">Hold</button><button data-g="down">Next</button><button data-g="long">Reset</button></p>
+  <p class="row"><button data-g="up">Previous</button><button data-g="tap">Hold</button><button data-g="down">Next</button><button data-g="long">Long press</button></p>
   <section><h2>Companion app (Android)</h2>
     <p>Signals needs this free app on the same phone. Copy the link, open it in your browser, install the APK, then press Start in it.</p>
     <button id="copy">Copy download link</button>
@@ -14,7 +14,12 @@
     <p class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" aria-label="Pairing code" placeholder="0000 0000"><button id="pair">Pair</button></p>
     <p id="paired" hidden>Paired. <button id="unpair" class="plain">Remove pairing</button></p>
     <label><input type="checkbox" id="demo"> Use the demo feed (made-up readings)</label></section>
-  <section><h2>On the glasses</h2><p>Swipe to change page. Press to hold a reading and see more. Hold on the Field page to zero it.</p>
-    <p>On RF radar the ring shows signal strength. The angle means nothing: a phone cannot tell which way a signal comes from.</p></section>
-  <section><h2>Privacy</h2><p>Readings stay on your phone: the companion serves them to this app on 127.0.0.1. No device or network names, coordinates or audio are stored or sent. The microphone opens on the Sound page only.</p></section>
+  <section><h2>On the glasses</h2><p>Swipe to change page. Press to hold a reading. The menu jumps to a page.</p>
+    <p><b>Finder.</b> Long press to choose a Bluetooth device, press to track it, then walk slowly and follow the dial. It finds things that are switched on and advertising. Earbuds inside a closed case usually are not.</p>
+    <p><b>Vibration.</b> Rest the phone on a washing machine, fan or engine cover to read its speed.</p>
+    <p><b>Climb.</b> Counts floors from air pressure, at three metres a floor. Long press to count from here. A slammed door can nudge it.</p>
+    <p><b>Signal walk.</b> Press, walk around, press again. It marks where your mobile and Wi-Fi signals were weakest.</p>
+    <p><b>Field.</b> Long press to zero it.</p>
+    <p>Finder and Vibration need Signals Companion 1.1 or later.</p></section>
+  <section><h2>Privacy</h2><p>Readings stay on your phone: the companion serves them to this app on 127.0.0.1. Bluetooth names appear on the Finder page only. No names, coordinates or audio are stored or sent. The microphone opens on the Sound page only.</p></section>
 </main><script type="module" src="/src/main.ts"></script></body></html>

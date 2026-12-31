@@ -2,15 +2,9 @@
 // Brightness has a job: 15 live reading, 9 structure, 5 ticks, 3 trails.
 import type { Hist, View } from './app.ts'
 import type { Snap } from './types.ts'
-export const W = 256, H = 144, SW = 256, SH = 40
-const HI = '#fff', MID = '#999', LOW = '#555', DIM = '#333', TAU = Math.PI * 2, CX = W / 2, CY = H / 2
-type C = CanvasRenderingContext2D
-const rad = (deg: number) => ((deg - 90) * Math.PI) / 180
-function text(c: C, s: string, x: number, y: number, size = 16, colour = HI, align: CanvasTextAlign = 'center') { c.font = `700 ${size}px sans-serif`; c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y) }
-function arc(c: C, r: number, a: number, b: number, colour: string, w = 1, x = CX, y = CY) { c.beginPath(); c.arc(x, y, r, a, b); c.strokeStyle = colour; c.lineWidth = w; c.stroke() }
-function line(c: C, x1: number, y1: number, x2: number, y2: number, colour: string, w = 1) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = colour; c.lineWidth = w; c.stroke() }
-function polar(c: C, deg: number, r1: number, r2: number, colour: string, w = 1) { const a = rad(deg), x = Math.cos(a), y = Math.sin(a); line(c, CX + x * r1, CY + y * r1, CX + x * r2, CY + y * r2, colour, w) }
-function dot(c: C, x: number, y: number, r: number, colour: string, hollow = false) { c.beginPath(); c.arc(x, y, r, 0, TAU); if (hollow) { c.strokeStyle = colour; c.lineWidth = 1; c.stroke() } else { c.fillStyle = colour; c.fill() } }
+import { arc, CX, CY, DIM, dot, H, HI, line, LOW, MID, polar, rad, SH, SW, TAU, text, W, type C } from './pen.ts'
+import { climb, finder, vib, walk, walkStrip } from './scenes.ts'
+export { H, SH, SW, W }
 function brackets(c: C) { for (const [x, y, sx, sy] of [[1, 1, 1, 1], [W - 1, 1, -1, 1], [1, H - 1, 1, -1], [W - 1, H - 1, -1, -1]]) { line(c, x, y, x + sx * 12, y, MID, 2); line(c, x, y, x, y + sy * 12, MID, 2) } }
 /** Compass ring turned so the phone's heading is at the top. */
 function compass(c: C, az: number, r: number, letters = true) {
@@ -62,9 +56,9 @@ function motion(c: C, s: Snap) {
   const g = Math.min(1, (s.lin?.g ?? 0) / 1); arc(c, 71, Math.PI * (0.5 - g * 0.3), Math.PI * (0.5 + g * 0.3), HI, 2)
 }
 function air(c: C, s: Snap) {
-  const rel = s.press?.rel ?? 0, x = 62 // height ladder, 5 m a step
-  line(c, x, 12, x, 132, LOW); for (let m = Math.ceil((rel - 13) / 5) * 5; m <= rel + 13; m += 5) { const y = CY - (m - rel) * 4.4; line(c, x - 8, y, x, y, MID); text(c, String(m), x - 13, y, 12, MID, 'right') }
-  c.beginPath(); c.moveTo(x + 3, CY); c.lineTo(x + 12, CY - 6); c.lineTo(x + 12, CY + 6); c.closePath(); c.fillStyle = HI; c.fill(); text(c, 'm', x + 22, CY, 13, MID)
+  const hpa = s.press?.hpa, x = 70, ang = (p: number) => ((-225 + Math.min(1, Math.max(0, (p - 960) / 90)) * 270) * Math.PI) / 180 // barometer dial, 960 to 1050 hPa
+  for (let p = 960; p <= 1050; p += 5) { const k = ang(p), big = p % 30 === 0; line(c, x + Math.cos(k) * (big ? 44 : 48), CY + Math.sin(k) * (big ? 44 : 48), x + Math.cos(k) * 53, CY + Math.sin(k) * 53, big ? MID : LOW, big ? 2 : 1) }
+  if (hpa != null) { const k = ang(hpa); line(c, x + Math.cos(k) * 26, CY + Math.sin(k) * 26, x + Math.cos(k) * 46, CY + Math.sin(k) * 46, HI, 4); text(c, hpa.toFixed(0), x, CY, 19) } text(c, 'hPa', x, CY + 44, 12, MID)
   const l = Math.min(1, Math.log10((s.lux ?? 0) + 1) / 5), n = Math.round(l * 24) // light dial, log scale
   for (let i = 0; i < 24; i++) { const a = rad(i * 15), r1 = 30, r2 = i < n ? 42 : 34; line(c, 182 + Math.cos(a) * r1, CY + Math.sin(a) * r1, 182 + Math.cos(a) * r2, CY + Math.sin(a) * r2, i < n ? HI : LOW, i < n ? 2 : 1) }
   text(c, s.lux == null ? '--' : s.lux >= 1000 ? `${(s.lux / 1000).toFixed(1)}k` : String(Math.round(s.lux)), 182, CY - 3, 18); text(c, 'lux', 182, CY + 14, 12, MID)
@@ -87,19 +81,21 @@ export function render(c: C, v: View) {
   if (v.boot < 3) { arc(c, 20 + v.boot * 20, 0, TAU, MID); text(c, 'SIGNALS', CX, CY, 18 + v.boot); return }
   if (v.mode === 'sound') return v.sound ? sound(c, v) : undefined
   if (!s) return
-  ;({ overview: () => overview(c, v, s), field: () => field(c, v, s), rf: () => rf(c, v, s), sky: () => sky(c, s), motion: () => motion(c, s), air: () => air(c, s) })[v.mode]()
+  ;({ overview: () => overview(c, v, s), field: () => field(c, v, s), rf: () => rf(c, v, s), sky: () => sky(c, s), motion: () => motion(c, s), finder: () => finder(c, v), vib: () => vib(c, s), climb: () => climb(c, v), walk: () => walk(c, v), air: () => air(c, s) })[v.mode]()
 }
-const METRIC: Record<string, [keyof Hist, string, number]> = { overview: ['ut', 'uT', 4], field: ['ut', 'uT', 4], rf: ['rf', 'dBm', 10], motion: ['g', 'g', 0.3], air: ['hpa', 'hPa', 0.5], sound: ['db', 'dB', 12] }
+const METRIC: Record<string, [keyof Hist, string, number]> = { overview: ['ut', 'uT', 4], field: ['ut', 'uT', 4], rf: ['rf', 'dBm', 10], motion: ['g', 'g', 0.3], air: ['hpa', 'hPa', 0.5], sound: ['db', 'dB', 12], finder: ['find', 'dBm', 12], vib: ['mg', 'mg', 2], climb: ['up', 'm', 3] }
 /** Last 96 seconds of the page's main reading, or signal per satellite on the sky page. */
 export function strip(c: C, v: View) {
   c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH); line(c, 0, SH - 1, 196, SH - 1, LOW)
+  if (v.mode === 'walk') return walkStrip(c, v, SW, SH)
+  if (v.mode === 'finder' && !v.finder.target) return
   if (v.mode === 'sky') { const sats = [...(v.s?.gnss?.sats ?? [])].sort((a, b) => b[3] - a[3]).slice(0, 32); sats.forEach((x, i) => line(c, i * 6 + 2, SH - 2, i * 6 + 2, SH - 2 - Math.max(1, (x[3] / 50) * 34), x[4] ? HI : LOW, 2)); return text(c, 'C/N0', SW, 20, 12, MID, 'right') }
   const [key, unit, min] = METRIC[v.mode], pts = v.hist.map((h) => h[key]), ok = pts.filter((x): x is number => x != null)
   if (ok.length < 3) return text(c, 'history starts now', 98, 20, 12, LOW)
   let lo = Math.min(...ok), hi = Math.max(...ok); if (hi - lo < min) { const m = (hi + lo) / 2; lo = m - min / 2; hi = m + min / 2 }
   if (key === 'g' && lo < 0) { hi -= lo; lo = 0 }
   c.beginPath(); let up = true; pts.forEach((p, i) => { const x = 194 - (pts.length - 1 - i) * 2; if (p == null) { up = true; return } const y = SH - 5 - ((p - lo) / (hi - lo)) * 30; if (up) c.moveTo(x, y); else c.lineTo(x, y); up = false }); c.strokeStyle = MID; c.lineWidth = 1.5; c.stroke()
-  const dp = min < 2 ? 1 : 0; text(c, hi.toFixed(dp), SW, 8, 12, MID, 'right'); text(c, `${lo.toFixed(dp)} ${unit}`, SW, 31, 12, MID, 'right')
+  const dp = min < 2 ? 1 : 0; text(c, hi.toFixed(dp), SW, 8, 12, MID, 'right'); text(c, lo.toFixed(dp).length > 5 ? lo.toFixed(dp) : `${lo.toFixed(dp)} ${unit}`, SW, 31, 12, MID, 'right')
 }
 /** To 16 levels, as on the glasses. Faint edges go to black. Returns lit pixels. */
 export function quantise(c: C, w: number, h: number): number { const d = c.getImageData(0, 0, w, h), p = d.data; let lit = 0; for (let i = 0; i < p.length; i += 4) { let v = Math.round(p[i] / 17); if (v < 2) v = 0; if (v) lit++; p[i] = p[i + 1] = p[i + 2] = v * 17 } c.putImageData(d, 0, 0); return lit }

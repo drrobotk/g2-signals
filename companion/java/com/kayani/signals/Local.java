@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 final class Local {
     static final int PORT = 8798;
     private static final long HOLD = 8000, ACTIVE = 12_000;
-    private static final String[] MODES = {"overview", "field", "rf", "sky", "motion", "air", "sound", "pool"};
+    private static final String[] MODES = {"overview", "field", "rf", "sky", "motion", "air", "sound", "pool", "finder", "vib", "climb", "walk"};
     interface Keys { String key(); void save(String key); }
 
     private final Keys keys; private ServerSocket server; private final ExecutorService pool = Executors.newFixedThreadPool(8);

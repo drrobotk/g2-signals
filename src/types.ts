@@ -1,6 +1,6 @@
-export const MODES = ['overview', 'field', 'rf', 'sky', 'motion', 'air', 'sound'] as const
+export const MODES = ['overview', 'finder', 'field', 'rf', 'sky', 'motion', 'vib', 'climb', 'air', 'walk', 'sound'] as const
 export type Mode = (typeof MODES)[number]
-export const NAMES: Record<Mode, string> = { overview: 'OVERVIEW', field: 'FIELD', rf: 'RF RADAR', sky: 'SKY', motion: 'MOTION', air: 'AIR + LIGHT', sound: 'SOUND' }
+export const NAMES: Record<Mode, string> = { overview: 'OVERVIEW', finder: 'FINDER', vib: 'VIBRATION', climb: 'CLIMB', walk: 'SIGNAL WALK', field: 'FIELD', rf: 'RF RADAR', sky: 'SKY', motion: 'MOTION', air: 'AIR + LIGHT', sound: 'SOUND' }
 type N = number | null
 export type Perm = 'on' | 'off' | 'denied' | 'missing' | null
 export type Snap = {
@@ -15,6 +15,8 @@ export type Snap = {
   cell: { rat: string | null; dbm: N; band: N; near: number[] } | null
   gnss: { fix: boolean; used: N; view: N; acc: N; speed: N; brg: N; sats: [number, number, number, number, number][] } | null
   state: Partial<Record<'ble' | 'wifi' | 'cell' | 'gnss' | 'steps' | 'mag' | 'press' | 'light', Perm>> | null
+  v?: number; find?: [number, number, number, string][]; link?: N
+  vib?: { fill: number; fs?: number; hz?: N; mg?: N; top?: number; bands?: number[] }
   dev: { batt: N; temp: N; hot: N } | null
 }
 export type Live = { seq: number; age: N; rate: number; trend: N; s: Snap | null }
