@@ -1,0 +1,13 @@
+See what your Android phone senses, on your glasses. Eleven pages.
+
+Finder: pick a nearby Bluetooth device and follow a hot and cold dial to it.
+Vibration: rest the phone on a machine and read its shake rate and rpm.
+Climb: counts floors and height from air pressure.
+Signal walk: walk around, then see where your mobile and Wi-Fi signals were weakest.
+Also: overview, magnetic field with compass, radio radar, satellites, motion horizon, air and light, and sound spectrum.
+
+Swipe to change page. Press to hold a reading. Old readings are marked, never shown as live.
+
+NEEDS the free Signals Companion app (1.1 or later) on the same Android phone. Download it from github.com/drrobotk/g2-signals/releases, press Start, and type its 8-digit code into Signals HUD. No server or account. Without it the app shows a demo, labelled DEMO DATA, as in the screenshots. iPhone is not supported.
+
+Privacy: readings stay on your phone. Bluetooth names appear on the Finder page only and are not kept. No coordinates, names or audio are sent anywhere. The glasses microphone opens on the Sound page only.
