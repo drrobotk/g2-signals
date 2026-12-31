@@ -63,7 +63,29 @@ function air(c: C, s: Snap) {
   for (let i = 0; i < 24; i++) { const a = rad(i * 15), r1 = 30, r2 = i < n ? 42 : 34; line(c, 182 + Math.cos(a) * r1, CY + Math.sin(a) * r1, 182 + Math.cos(a) * r2, CY + Math.sin(a) * r2, i < n ? HI : LOW, i < n ? 2 : 1) }
   text(c, s.lux == null ? '--' : s.lux >= 1000 ? `${(s.lux / 1000).toFixed(1)}k` : String(Math.round(s.lux)), 182, CY - 3, 18); text(c, 'lux', 182, CY + 14, 12, MID)
 }
-function sound(c: C, v: View) { for (let i = 0; i < 24; i++) { const x = 21 + i * 9, h = Math.round(v.sound!.bands[i] * 11); for (let j = 0; j < Math.max(1, h); j++) line(c, x, 122 - j * 9, x + 6, 122 - j * 9, j === h - 1 ? HI : j > h - 4 ? MID : LOW, 2) } text(c, '80 Hz', 20, 134, 11, MID, 'left'); text(c, '7.6 kHz', 236, 134, 11, MID, 'right') }
+function sound(c: C, v: View) {
+  const s = v.sound!
+  if (v.soundView === 'waterfall') {
+    const fall = s.fall ?? []
+    fall.forEach((col, i) => { const x = 228 - (fall.length - i) * 4; col.forEach((b, row) => { const g = Math.min(15, Math.round(b * 17)); if (g < 3) return; c.fillStyle = `rgb(${g * 17},${g * 17},${g * 17})`; c.fillRect(x, 121 - row * 5, 4, 5) }) })
+    line(c, 35, 127, 228, 127, LOW)
+    // Heights of 200 Hz, 1 kHz and 5 kHz on the 80 Hz to 7.6 kHz log scale.
+    for (const [hz, label] of [[200, '200'], [1000, '1k'], [5000, '5k']] as const) { const y = 126 - (Math.log(hz / 80) / Math.log(7600 / 80)) * 120; line(c, 29, y, 34, y, MID); text(c, label, 27, y, 11, MID, 'right') }
+    text(c, '12 s ago', 36, 136, 11, MID, 'left'); return text(c, 'now', 228, 136, 11, MID, 'right')
+  }
+  if (v.soundView === 'waveform') {
+    const w = s.wave ?? []
+    line(c, 16, 66, 240, 66, DIM); for (let i = 0; i <= 7; i++) line(c, 16 + i * 32, 122, 16 + i * 32, 126, LOW)
+    c.beginPath(); w.forEach((y, i) => { if (i) c.lineTo(16 + i, 66 - y * 52); else c.moveTo(16, 66 - y * 52) }); c.strokeStyle = HI; c.lineWidth = 2; c.stroke()
+    text(c, '2 ms a tick', 16, 136, 11, MID, 'left'); return text(c, `peak ${Math.round((s.swing ?? 0) * 100)}%`, 240, 136, 11, MID, 'right')
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = 21 + i * 9, h = Math.round(s.bands[i] * 11), top = Math.round((s.peaks?.[i] ?? 0) * 11)
+    for (let j = 0; j < Math.max(1, h); j++) line(c, x, 122 - j * 9, x + 6, 122 - j * 9, j === h - 1 ? MID : LOW, 2)
+    if (top > 0) line(c, x, 122 - (top - 1) * 9, x + 6, 122 - (top - 1) * 9, HI, 3)
+  }
+  text(c, '80 Hz', 20, 134, 11, MID, 'left'); text(c, '7.6 kHz', 236, 134, 11, MID, 'right')
+}
 function overview(c: C, v: View, s: Snap) {
   if (s.att?.az != null) compass(c, s.att.az, 60)
   const seg = (r: number, frac: number, a: number, span: number) => { arc(c, r, (a * Math.PI) / 180, ((a + span) * Math.PI) / 180, DIM, 1); arc(c, r, (a * Math.PI) / 180, ((a + span * Math.min(1, Math.max(0.03, frac))) * Math.PI) / 180, HI, 3) }

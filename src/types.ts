@@ -20,5 +20,7 @@ export type Snap = {
   dev: { batt: N; temp: N; hot: N } | null
 }
 export type Live = { seq: number; age: N; rate: number; trend: N; s: Snap | null }
-export type Sound = { bands: number[]; db: number; peakHz: number }
+export type Sound = { bands: number[]; db: number; peakHz: number; wave?: number[]; swing?: number; peaks?: number[]; fall?: number[][] }
+export const SOUND_VIEWS = ['bars', 'waterfall', 'waveform'] as const
+export type SoundView = (typeof SOUND_VIEWS)[number]
 export type Link = 'start' | 'nokey' | 'badkey' | 'down' | 'nodata' | 'ok'

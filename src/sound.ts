@@ -1,6 +1,6 @@
 // Level and spectrum from the glasses microphone. Samples are overwritten in memory and go nowhere else.
 import type { Sound } from './types.ts'
-const N = 512, RATE = 16000, BANDS = 24
+const N = 512, RATE = 16000, BANDS = 24, WAVE = 224
 export function analyser() {
   const ring = new Float32Array(N); let at = 0, seen = 0
   return {
@@ -15,7 +15,12 @@ export function analyser() {
       let peak = 2; for (let i = 3; i < N / 2; i++) if (mag[i] > mag[peak]) peak = i
       const edge = (b: number) => 80 * (7600 / 80) ** (b / BANDS)
       const bands = Array.from({ length: BANDS }, (_, b) => { const lo = Math.round((edge(b) * N) / RATE), hi = Math.max(lo, Math.round((edge(b + 1) * N) / RATE) - 1); let m = 0; for (let i = lo; i <= hi; i++) m = Math.max(m, mag[i] ?? 0); return Math.min(1, Math.max(0, (20 * Math.log10(m + 1e-7) + 80) / 70)) })
-      return { bands, db: 10 * Math.log10(sum / N + 1e-10), peakHz: (peak * RATE) / N }
+      // Waveform: start on a rising zero crossing so a steady tone stands still, then scale to its own swing.
+      const x = (i: number) => ring[(at + i) % N]
+      let from = 1; while (from < N - WAVE && !(x(from - 1) < 0 && x(from) >= 0)) from++
+      let swing = 0; for (let i = 0; i < WAVE; i++) swing = Math.max(swing, Math.abs(x(from + i)))
+      const wave = Array.from({ length: WAVE }, (_, i) => x(from + i) / Math.max(swing, 0.01))
+      return { bands, db: 10 * Math.log10(sum / N + 1e-10), peakHz: (peak * RATE) / N, wave, swing }
     },
   }
 }

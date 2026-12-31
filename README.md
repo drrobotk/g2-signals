@@ -37,7 +37,7 @@ iPhone is not supported. Without the companion the app shows a clearly labelled 
 | Climb | floors and lift speed from air pressure |
 | Air + light | barometer, trend, light |
 | Signal walk | records a walk and marks the weakest mobile and Wi-Fi spots |
-| Sound | spectrum from the glasses microphone |
+| Sound | glasses microphone as spectrum bars with peak hold, a 12-second waterfall or a waveform (long press to change) |
 
 Swipe to change page. Press to hold a reading. Press twice to leave. Finder and Vibration need Companion 1.1.
 

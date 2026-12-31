@@ -59,6 +59,7 @@ def main():
         def hold(): press('long_press', .6); press('long_press_release', 1.5)
         for i, name in enumerate(['finder', 'field', 'rf', 'sky', 'motion', 'vib', 'climb', 'air', 'walk', 'sound'], 2):
             press('down', 5); shot(f'{PREFIX}-{i:02}-{name}')
+            if name == 'sound': time.sleep(3); shot(f'{PREFIX}-{i:02}-sound-bars'); hold(); time.sleep(13); shot(f'{PREFIX}-{i:02}-sound-waterfall'); hold(); shot(f'{PREFIX}-{i:02}-sound-waveform')
             if name == 'finder': hold(); shot(f'{PREFIX}-{i:02}-finder-next'); press('click', 9); shot(f'{PREFIX}-{i:02}-finder-track'); press('click', 1)
             if name == 'climb': time.sleep(14); shot(f'{PREFIX}-{i:02}-climb-later')
             if name == 'walk': press('click', 45); shot(f'{PREFIX}-{i:02}-walk-rec'); press('click', 4); shot(f'{PREFIX}-{i:02}-walk-done')

@@ -1,12 +1,14 @@
 // State and wording. No drawing and no SDK here, so all of it runs under plain Node tests.
 import { demoSnap, demoSound } from './demo.ts'
 import { createClimb, createFinder, createWalk, type ClimbView, type FinderView, type WalkView } from './tools.ts'
-import { MODES, NAMES, type Link, type Live, type Mode, type Snap, type Sound } from './types.ts'
+import { MODES, NAMES, SOUND_VIEWS, type Link, type Live, type Mode, type Snap, type Sound , type SoundView } from './types.ts'
+/** Waterfall columns, their spacing, and how fast a peak marker falls (full scale per second). */
+export const COLUMNS = 48, COLUMN_MS = 250, PEAK_FALL = 0.2
 export const REF = 49, STALE_MS = 6000, MIC_MS = 120_000
 export type Hist = { ut: number | null; rf: number | null; hpa: number | null; lux: number | null; g: number | null; db: number | null; find: number | null; mg: number | null; up: number | null }
 export type View = {
   mode: Mode; header: string; left: string; right: string; footer: string
-  s: Snap | null; sound: Sound | null; notice: string; dim: boolean; base: number; sweep: number; hist: Hist[]; boot: number; menu: string[]; micOff: boolean; finder: FinderView; climb: ClimbView; walk: WalkView
+  s: Snap | null; sound: Sound | null; soundView: SoundView; notice: string; dim: boolean; base: number; sweep: number; hist: Hist[]; boot: number; menu: string[]; micOff: boolean; finder: FinderView; climb: ClimbView; walk: WalkView
 }
 export type Gesture = 'up' | 'down' | 'tap' | 'double' | 'long'
 const f = (v: number | null | undefined, dp = 0, unit = '') => (v == null ? '--' : `${v.toFixed(dp)}${unit}`)
@@ -27,10 +29,19 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
   const demoT = () => (deps.now() - demoStart) / 1000
   const snap = () => (demo ? demoSnap(demoT()) : live?.s ?? null)
   const age = () => (demo ? 0 : live?.age == null ? Infinity : live.age + (deps.now() - gotAt))
+  let soundView: SoundView = 'bars', peakAt = 0, columnAt = 0, peaks: number[] = [], fall: number[][] = []
+  const forget = () => { sound = null; peaks = []; fall = []; peakAt = columnAt = 0 }
+  function hear(s: Sound | null) {
+    if (!s) return
+    const now = deps.now(), drop = peakAt ? ((now - peakAt) / 1000) * PEAK_FALL : 0; peakAt = now
+    peaks = s.bands.map((b, i) => Math.max(b, (peaks[i] ?? 0) - drop))
+    if (now - columnAt >= COLUMN_MS) { columnAt = now; fall = [...fall, s.bands].slice(-COLUMNS) }
+    sound = { ...s, peaks, fall }
+  }
   const stale = () => !demo && age() > STALE_MS
   const micOn = () => mode === 'sound' && !held && !demo && deps.now() - micSince < MIC_MS
   const heardSound = () => (demo ? demoSound(demoT()) : micOn() ? sound : null)
-  function go(m: Mode) { mode = m; held = null; sound = null; saidUntil = 0; if (m === 'sound') micSince = deps.now() }
+  function go(m: Mode) { mode = m; held = null; forget(); saidUntil = 0; if (m === 'sound') micSince = deps.now() }
   function record() {
     if (demo) learn(snap())
     if (deps.now() - histAt < 1000 || held) return
@@ -91,9 +102,11 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
     else if (g === 'tap' && mode === 'walk') { walk.toggle(); say(walk.view().on ? 'recording: walk around' : 'stopped') }
     else if (g === 'long' && mode === 'walk') { walk.clear(); say('walk cleared') }
     else if (g === 'long' && mode === 'climb') { climb.reset(); held = null; say('counting from here') }
-    else if (g === 'tap') { if (mode === 'sound' && !demo && !micOn() && !held) { micSince = deps.now(); sound = null } else if (held) { held = null; if (mode === 'sound') micSince = deps.now() } else held = { s: snap(), sound: heardSound(), at: deps.now(), climb: climb.view() } }
+    else if (g === 'tap') { if (mode === 'sound' && !demo && !micOn() && !held) { micSince = deps.now(); forget() } else if (held) { held = null; if (mode === 'sound') micSince = deps.now() } else held = { s: snap(), sound: heardSound(), at: deps.now(), climb: climb.view() } }
     else if (g === 'long' && mode === 'field') zero()
+    else if (g === 'long' && mode === 'sound') soundView = nextView()
   }
+  const nextView = () => SOUND_VIEWS[(SOUND_VIEWS.indexOf(soundView) + 1) % SOUND_VIEWS.length]
   function zero() { const ut = snap()?.mag?.ut; if (ut == null || stale()) return say('no field reading'); base = base == null ? ut : null; say(base == null ? `ref back to ${REF} uT` : `zeroed at ${ut.toFixed(1)} uT`) }
   function setDemo(on: boolean) { if (on === demo) return; demo = on; demoStart = deps.now(); hist = []; held = null; base = null; climb.reset(); walk.clear(); if (finder.locked) finder.toggle(deps.now()); deps.saveDemo(on) }
   function menu(): [string, () => void][] {
@@ -109,13 +122,13 @@ export function createApp(deps: { now: () => number; exit: () => void; saveDemo:
     const where = demo ? 'synthetic feed' : mode === 'sound' ? 'glasses mic' : live?.age == null ? '' : `${live.rate.toFixed(0)}/s   age ${agoText(age())}`
     return {
       mode, header: `${NAMES[mode]}   ${MODES.indexOf(mode) + 1}/${MODES.length}   ${status}`, left: l.join('\n').trimEnd(), right: r.join('\n').trimEnd(),
-      footer: deps.now() < saidUntil ? said : held ? `held ${agoText(deps.now() - held.at)}   tap: resume` : mode === 'finder' ? (finder.locked ? 'tap: back to the list' : 'long press: next   tap: track') : mode === 'walk' ? (walk.view().on ? 'recording   tap: stop' : walk.view().pts.length ? 'tap: new walk   long press: clear' : 'tap: start') : mode === 'climb' ? 'tap: hold   long press: count from here' : `${where}   tap: hold`.trim(),
-      s, sound: snd, notice: n, dim, base: base ?? REF, sweep, hist, boot: bootAt ? Math.min(3, Math.floor((deps.now() - bootAt) / 500)) : 3, menu: menu().map(([t]) => t), micOff: mode === 'sound' && !micOn(), finder: finder.view(deps.now()), climb: held?.climb ?? climb.view(), walk: walk.view(),
+      footer: deps.now() < saidUntil ? said : held ? `held ${agoText(deps.now() - held.at)}   tap: resume` : mode === 'finder' ? (finder.locked ? 'tap: back to the list' : 'long press: next   tap: track') : mode === 'walk' ? (walk.view().on ? 'recording   tap: stop' : walk.view().pts.length ? 'tap: new walk   long press: clear' : 'tap: start') : mode === 'climb' ? 'tap: hold   long press: count from here' : mode === 'sound' ? `tap: hold   long press: ${nextView()}` : `${where}   tap: hold`.trim(),
+      s, sound: snd, soundView, notice: n, dim, base: base ?? REF, sweep, hist, boot: bootAt ? Math.min(3, Math.floor((deps.now() - bootAt) / 500)) : 3, menu: menu().map(([t]) => t), micOff: mode === 'sound' && !micOn(), finder: finder.view(deps.now()), climb: held?.climb ?? climb.view(), walk: walk.view(),
     }
   }
   return {
     view, input, menu, setDemo, micOn, go,
-    receive(l: Live) { live = l; gotAt = deps.now(); link = 'ok'; if (!demo) learn(l.s) }, setLink(l: Link) { link = l }, heard(s: Sound | null) { sound = s },
+    receive(l: Live) { live = l; gotAt = deps.now(); link = 'ok'; if (!demo) learn(l.s) }, setLink(l: Link) { link = l }, heard(s: Sound | null) { hear(s) },
     get mode() { return mode }, get demo() { return demo }, get link() { return link },
   }
 }

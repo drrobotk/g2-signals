@@ -4,7 +4,9 @@ Finder: pick a nearby Bluetooth device and follow a hot and cold dial to it.
 Vibration: rest the phone on a machine and read its shake rate and rpm.
 Climb: counts floors and height from air pressure.
 Signal walk: walk around, then see where your mobile and Wi-Fi signals were weakest.
-Also: overview, magnetic field with compass, radio radar, satellites, motion horizon, air and light, and sound spectrum.
+Also: overview, magnetic field with compass, radio radar, satellites, motion horizon, air and light, and sound.
+
+Sound uses the glasses microphone. Long press to switch between spectrum bars with peak hold, a 12-second waterfall that shows when a beep or hum comes and goes, and a live waveform.
 
 Swipe to change page. Press to hold a reading. Old readings are marked, never shown as live.
 

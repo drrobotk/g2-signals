@@ -20,4 +20,10 @@ export function demoSnap(t: number): Snap {
     state: { ble: 'on', wifi: 'on', cell: 'on', gnss: 'on', steps: 'on', mag: 'on', press: 'on', light: 'on' }, dev: { batt: 81, temp: 31.5, hot: 0 },
   }
 }
-export const demoSound = (t: number): Sound => ({ bands: Array.from({ length: 24 }, (_, i) => Math.max(0.03, Math.exp(-(((i - 8 - wave(t, 2, 4)) / 5) ** 2)) * (0.6 + wave(t, 0.7, 0.3)) + 0.12 * Math.abs(wave(t + i, 0.9)))), db: -34 + wave(t, 1.1, 7), peakHz: 640 })
+const frame = (t: number): Sound => ({ bands: Array.from({ length: 24 }, (_, i) => Math.max(0.03, Math.exp(-(((i - 8 - wave(t, 2, 4)) / 5) ** 2)) * (0.6 + wave(t, 0.7, 0.3)) + 0.12 * Math.abs(wave(t + i, 0.9)))), db: -34 + wave(t, 1.1, 7), peakHz: 640 })
+export function demoSound(t: number): Sound {
+  const now = frame(t), fall = Array.from({ length: 48 }, (_, i) => frame(t - (47 - i) * 0.25).bands)
+  const peaks = now.bands.map((_, b) => Math.max(...fall.slice(-12).map((c) => c[b])))
+  const wave = Array.from({ length: 224 }, (_, i) => 0.75 * Math.sin((i / 64) * Math.PI * 2) + 0.25 * Math.sin((i / 16) * Math.PI * 2 + t))
+  return { ...now, peaks, fall, wave, swing: 0.32 }
+}

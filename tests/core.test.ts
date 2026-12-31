@@ -40,3 +40,14 @@ test('climb: an hour of fast-falling weather is not a climb', () => { for (const
 test('climb: stairs and a lift are counted, up and down', () => { const stairs = ride(120, (t) => Math.min(9, Math.max(0, (t - 20) * 0.35))); assert.equal(stairs.floors, 3); assert.ok(Math.abs(stairs.net - 9) < 1, String(stairs.net)); const lift = ride(120, (t) => (t < 60 ? Math.min(30, Math.max(0, (t - 10) * 1.5)) : Math.max(0, 30 - (t - 60) * 1.5))); assert.equal(lift.floors, 0); assert.ok(Math.abs(lift.up - 30) < 2 && Math.abs(lift.down - 30) < 2, JSON.stringify(lift)) })
 test('walk: finds the weakest spot, keeps recording on other pages, clears', () => { const { app, tick } = make(); app.go('walk'); app.input('tap'); for (let i = 0; i < 60; i++) { app.receive(live(snap({ steps: 500 + i * 2, link: i > 40 ? null : -60, cell: { rat: 'LTE', dbm: i === 30 ? -119 : -90, band: 3, near: [] } }))); tick(1000); if (i === 10) app.go('sky') } app.go('walk'); const v = app.view().walk; assert.equal(v.worst!.steps, 60); assert.equal(v.worst!.cell, -119); assert.ok(v.on); app.input('tap'); assert.ok(!app.view().walk.on); app.input('long'); assert.equal(app.view().walk.pts.length, 0) })
 console.log(bad ? `FAIL core ${n - bad}/${n}` : `PASS core ${n}/${n}`); process.exit(bad ? 1 : 0)
+
+test('sound: long press cycles the views, peaks hold then fall, waterfall is bounded', () => {
+  const x = make(); x.app.go('sound')
+  for (const v of ['waterfall', 'waveform', 'bars']) { x.app.input('long'); assert.equal(x.app.view().soundView, v) }
+  const frame = (b: number) => ({ bands: Array(24).fill(b), db: -20, peakHz: 440 })
+  x.app.heard(frame(1)); x.tick(1000); x.app.heard(frame(0))
+  assert.ok(Math.abs(x.app.view().sound!.peaks![0] - 0.8) < 1e-9)
+  for (let i = 0; i < 80; i++) { x.tick(250); x.app.heard(frame(0.5)) }
+  assert.equal(x.app.view().sound!.fall!.length, 48)
+  x.app.go('rf'); x.app.go('sound'); assert.equal(x.app.view().sound, null)
+})
